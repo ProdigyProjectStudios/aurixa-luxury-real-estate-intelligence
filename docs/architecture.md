@@ -69,11 +69,11 @@ flowchart TD
   E --> F{HTTP OK and error != true?}
   F -- no --> G[Abort safely]
   F -- yes --> H[Store ai_metadata]
-  H --> I[OpenAI generates pt-BR description]
-  I --> J[Store ai_description]
+  H --> I[Request pt-BR description from OpenAI]
+  I --> J[Save metadata and available description]
 ```
 
-The same enrichment pipeline is available on demand via `POST /api/properties/:id/ai-enrich`, protected by Strapi admin authentication.
+The same enrichment pipeline is available on demand via `POST /api/properties/:id/ai-enrich`, protected by Strapi admin authentication. Both creation and update lifecycle hooks can invoke it. If OpenAI is unavailable or returns no description, the implementation can save vision metadata alone.
 
 ## 5. Backend: public inquiry and n8n handoff
 
@@ -86,16 +86,18 @@ sequenceDiagram
 
   C->>S: POST /api/inquiries
   S->>S: sanitise + validate
-  S->>DB: persist inquiry
   alt N8N_WEBHOOK_URL configured
     S->>W: forward structured payload
     W-->>S: success / error
-    S->>DB: store forwarding status
   else not configured
-    S->>DB: payload_ready_no_webhook_configured
+    S->>S: mark payload ready
   end
-  S-->>C: { ok, id, status, mode }
+  S->>DB: attempt create with forwarding status
+  DB-->>S: ID or persistence error
+  S-->>C: response with status and possibly null ID
 ```
+
+The current controller attempts forwarding before persistence and logs database write errors. A successful response may contain a null ID if persistence fails; webhook failures return HTTP 502. Forwarding failures are not retried automatically.
 
 ## 6. Backend structure & data models
 

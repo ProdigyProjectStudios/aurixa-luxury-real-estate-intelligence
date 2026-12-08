@@ -34,9 +34,9 @@ POST /api/properties/:id/ai-enrich
 
 - **Auth:** Strapi admin session
 - **Behaviour:** runs the Restb.ai → OpenAI enrichment pipeline and stores `ai_metadata` plus `ai_description`
-- **Failure handling:** invalid input, provider errors and timeouts abort safely without persisting invalid enrichment
+- **Failure handling:** invalid input, Restb.ai errors and timeouts stop the request; if image analysis succeeds but description generation fails or is unavailable, the controller can still save the vision metadata without a new description.
 
-The enrichment pipeline also runs from the property update lifecycle when images and required provider credentials are present.
+The enrichment pipeline also runs from property creation and update lifecycle hooks when images and required provider credentials are present.
 
 ## 3. Lead inquiries — public
 
@@ -84,11 +84,11 @@ Example success response:
 
 ### n8n forwarding behaviour
 
-- Every valid inquiry is persisted regardless of webhook outcome.
-- When `N8N_WEBHOOK_URL` is configured, the structured payload is forwarded server-side.
-- Successful forwarding stores `forwarded_at`; failures store `forward_error`.
+- When `N8N_WEBHOOK_URL` is configured, the structured payload is forwarded server-side **before** the database create is attempted, with a ten-second timeout.
+- The subsequent create attempts to store forwarding status, `forwarded_at` and `forward_error`. A webhook failure is returned as HTTP 502, even when the inquiry is successfully saved.
+- A database failure is logged and leaves the ID null; the current controller can still return `ok: true` after a successful webhook or when no webhook is configured. A successful response does not guarantee persistence.
 - The webhook URL is never returned to the client.
-- When no webhook is configured, the record remains persisted with `payload_ready_no_webhook_configured` state.
+- With no webhook configured, the controller attempts to save the record with `payload_ready_no_webhook_configured` state. There is no automatic retry in this snapshot.
 
 ## 4. Admin & CMS
 

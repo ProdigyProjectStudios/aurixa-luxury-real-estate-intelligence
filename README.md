@@ -1,4 +1,15 @@
-# AURIXA Platform
+<div align="center">
+
+# AURIXA
+
+### Luxury property experience · Full-stack intelligence
+
+[Live showcase](https://aurixa.digitalprodigy.dev/) · [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [Frontend](frontend/) · [Backend](backend/)
+
+</div>
+
+![AURIXA cinematic homepage](docs/screenshots/home-hero.png)
+
 
 **A commissioned full-stack luxury real-estate platform built for Juliana Souza, founder of a premium Brazilian property firm — combining a cinematic React 19 frontend with a Strapi v5 / PostgreSQL backend, Cloudinary media, AI property enrichment and automated lead handoff.**
 
@@ -71,14 +82,14 @@ AURIXA addresses both sides — a brand-defining buyer experience on the fronten
 - `Property` and `Inquiry` content types with draft/publish, media, AI metadata, lead routing and forwarding state
 - Core property REST endpoints plus custom admin-only AI enrichment and public inquiry routes
 - Cloudinary media integration
-- Defensive external-call handling: missing credentials degrade gracefully, failed AI responses do not persist partial results, and webhook failures are recorded per inquiry
+- Defensive external-call handling: missing credentials degrade gracefully, failed Restb.ai responses abort enrichment, missing or failed description generation can leave vision metadata saved on its own, and webhook failures are recorded when inquiry persistence succeeds
 
 ## AI Property-Enrichment Pipeline
 
-1. On property update, or via `POST /api/properties/:id/ai-enrich`, property images are sent to **Restb.ai** `multianalyze`.
-2. Structured vision output is stored as `ai_metadata`.
-3. **OpenAI** generates a conservative Brazilian-Portuguese listing description grounded in the vision result and stores it as `ai_description`.
-4. Non-OK or explicit error responses abort safely without persisting invalid enrichment.
+1. On property creation or update, or via `POST /api/properties/:id/ai-enrich`, property images are sent to **Restb.ai** `multianalyze`.
+2. Successful structured vision output is prepared as `ai_metadata`.
+3. **OpenAI** is asked to generate a conservative Brazilian-Portuguese listing description grounded in the vision result; a returned description is saved as `ai_description` alongside the metadata.
+4. Restb.ai HTTP errors or explicit provider errors stop enrichment. If description generation is unavailable or fails, the code can save `ai_metadata` without a new description.
 
 ## Data and API Flow
 
@@ -116,6 +127,13 @@ See **[docs/architecture.md](docs/architecture.md)** and **[docs/api.md](docs/ap
 - Public inquiry input is sanitised, length-capped and validated before persistence.
 - AI enrichment requires Strapi admin authentication.
 - The public frontend showcase can run without production credentials or private client data.
+
+## Source navigation
+
+- [Video gallery](frontend/src/components/gallery/cinematic-gallery.tsx) — slide buffering, viewport-aware playback, picture-in-picture and touch navigation.
+- [Property discovery](frontend/src/pages/properties.tsx) and [property detail](frontend/src/pages/property-detail.tsx) — buyer-facing routes.
+- [Property enrichment lifecycle](backend/src/api/property/content-types/property/lifecycles.ts) and [admin enrichment controller](backend/src/api/property/controllers/ai-enrich.ts) — image analysis and generated descriptions.
+- [Inquiry controller](backend/src/api/inquiry/controllers/inquiry.ts) — input validation, webhook delivery and attempted persistence.
 
 ## Project Structure
 
@@ -190,7 +208,8 @@ npm run build && npm run start
 - The repository is a sanitized portfolio snapshot of a commissioned, integrated client system.
 - Curated frontend fixtures are retained so the public showcase can run independently of private production data and deployment configuration.
 - Authentication, portal persistence and live AI/search behaviour visible in the client environment are not represented as public production services here.
-- Backend AI enrichment currently runs synchronously; webhook failures are recorded rather than automatically retried.
+- Backend AI enrichment currently runs synchronously; webhook failures are recorded when the inquiry record is saved, rather than automatically retried.
+- The inquiry controller attempts webhook delivery before saving the inquiry. A database write failure is logged and can leave the returned ID null; a success response therefore does not guarantee persistence. See the [API reference](docs/api.md).
 - No automated test suite is included in this public snapshot; verification is via type checking and production builds.
 
 ## Author

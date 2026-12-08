@@ -68,7 +68,7 @@ flowchart TD
   D -- yes --> E[Restb.ai multianalyze]
   E --> F{HTTP OK and error != true?}
   F -- no --> G[Abort safely]
-  F -- yes --> H[Store ai_metadata]
+  F -- yes --> H[Prepare ai_metadata]
   H --> I[Request pt-BR description from OpenAI]
   I --> J[Save metadata and available description]
 ```
